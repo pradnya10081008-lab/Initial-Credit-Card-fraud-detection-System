@@ -1,0 +1,13 @@
+# Cloud edition only. Installed by the Dockerfile on top of requirements.txt.
+sqlalchemy>=2.0,<3
+psycopg[binary]>=3.1,<4
+pyyaml>=6
+google-cloud-bigquery>=3.20
+google-cloud-storage>=2.16
+google-cloud-pubsub>=2.21
+google-cloud-secret-manager>=2.20
+google-api-python-client>=2.130
+google-auth>=2.30
+fastapi>=0.110
+uvicorn>=0.29
+pydantic>=2

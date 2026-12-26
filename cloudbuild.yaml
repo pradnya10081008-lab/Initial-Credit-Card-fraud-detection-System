@@ -1,0 +1,91 @@
+# Build, test and deploy. Triggered on push to main (see infra/terraform/cloudbuild.tf).
+# The test step runs the integration tests against an embedded PostgreSQL inside the build container.
+steps:
+  - id: unit-and-integration-tests
+    name: python:3.12-slim
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        pip install -q -r requirements.txt -r requirements-cloud.txt pytest pgserver httpx
+        python -m pytest -q --no-header -p no:cacheprovider
+    waitFor: ["-"]
+
+  - id: build-image
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/fraud:${SHORT_SHA}", "."]
+    waitFor: ["unit-and-integration-tests"]
+
+  - id: push-image
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/fraud:${SHORT_SHA}"]
+    waitFor: ["build-image"]
+
+  - id: migrate-database
+    name: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/fraud:${SHORT_SHA}
+    entrypoint: python
+    args: ["-m", "pipeline.migrate"]
+    env:
+      - "APP_ENV=${_ENV}"
+      - "GCP_PROJECT=${PROJECT_ID}"
+      - "DB_HOST=${_DB_HOST}"
+      - "DB_NAME=fraud"
+      - "DB_USER=fraud_migrator"
+      - "DB_SSLMODE=require"
+    waitFor: ["push-image"]
+
+  - id: deploy-dashboard
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - fraud-dashboard
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/fraud:${SHORT_SHA}
+      - --region=${_REGION}
+      - --no-allow-unauthenticated
+      - --service-account=fraud-dashboard@${PROJECT_ID}.iam.gserviceaccount.com
+      - --vpc-connector=${_VPC_CONNECTOR}
+      - --vpc-egress=private-ranges-only
+      - --min-instances=1
+      - --max-instances=3
+      - --set-env-vars=APP_ENV=${_ENV},GCP_PROJECT=${PROJECT_ID},DB_HOST=${_DB_HOST},DB_NAME=fraud,DB_USER=fraud_app,DB_SSLMODE=require,REQUIRE_IAP=true,IAP_AUDIENCE=${_IAP_AUDIENCE},ALLOWED_EMAILS=${_ALLOWED_EMAILS}
+      - --set-secrets=DB_PASSWORD=fraud-db-app-password:latest
+      - --command=sh
+      - --args=-c,exec streamlit run app/main.py --server.port 8080 --server.address 0.0.0.0 --server.headless true --browser.gatherUsageStats false
+    waitFor: ["migrate-database"]
+
+  - id: deploy-api
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - fraud-ingest-api
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/fraud:${SHORT_SHA}
+      - --region=${_REGION}
+      - --no-allow-unauthenticated
+      - --service-account=fraud-ingest@${PROJECT_ID}.iam.gserviceaccount.com
+      - --vpc-connector=${_VPC_CONNECTOR}
+      - --vpc-egress=private-ranges-only
+      - --min-instances=1
+      - --max-instances=5
+      - --set-env-vars=APP_ENV=${_ENV},GCP_PROJECT=${PROJECT_ID},DB_HOST=${_DB_HOST},DB_NAME=fraud,DB_USER=fraud_ingest,DB_SSLMODE=require,FRAUD_ALERT_TOPIC=projects/${PROJECT_ID}/topics/fraud-alerts
+      - --set-secrets=DB_PASSWORD=fraud-db-ingest-password:latest
+      - --command=uvicorn
+      - --args=pipeline.api:app,--host,0.0.0.0,--port,8080
+    waitFor: ["migrate-database"]
+
+substitutions:
+  _ENV: prod
+  _REGION: europe-west1
+  _REPO: fraud
+  _DB_HOST: 10.20.0.5
+  _VPC_CONNECTOR: fraud-connector
+  _IAP_AUDIENCE: ""
+  _ALLOWED_EMAILS: ""
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+  requestedVerifyOption: VERIFIED

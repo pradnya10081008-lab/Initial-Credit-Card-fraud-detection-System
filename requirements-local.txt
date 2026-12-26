@@ -1,0 +1,2 @@
+# Optional embedded PostgreSQL used by the no-Docker Windows setup.
+pgserver==0.1.4

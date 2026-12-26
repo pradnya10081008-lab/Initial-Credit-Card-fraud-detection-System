@@ -1,0 +1,3 @@
+# terraform init -backend-config=backend.tfvars
+bucket = "your-project-tfstate"
+prefix = "fraud/prod"

@@ -1,0 +1,24 @@
+# Column mapping from a source's field names to the canonical transaction schema.
+# For every canonical field, the FIRST alias found (case-insensitive) in the incoming data is used.
+# Edit this file (or point MAPPING_FILE at another one) when a source uses different names.
+version: 1
+
+# How the model's "Time" feature is produced:
+#   payload                    -> take it from the incoming field (must be supplied by the upstream feature pipeline)
+#   event_time_seconds_of_day  -> seconds since 00:00 UTC of event_time (approximation; see docs/DATA_CONTRACT.md)
+time_mode: payload
+
+limits:
+  max_future_seconds: 600     # reject events stamped more than 10 minutes in the future
+  max_age_days: 7             # reject events older than this unless the run is a backfill
+
+fields:
+  txn_id:       [txn_id, transaction_id, id, tx_id]
+  event_time:   [event_time, timestamp, created_at, ts, transaction_time]
+  client_ip:    [client_ip, ip, source_ip, remote_ip]
+  account_ref:  [account_ref, account_id, account_token, card_token]
+  merchant_id:  [merchant_id, merchant]
+  Time:         [Time, time_s, seconds]
+  Amount:       [Amount, amount, txn_amount, transaction_amount]
+# V1..V28 are mapped by their own names (case-insensitive) unless listed here, for example:
+#   V1: [V1, pc1]

@@ -1,0 +1,9 @@
+# Copy to prod.tfvars (do NOT commit real values) and fill in.
+project_id     = "your-gcp-project-id"
+region         = "europe-west1"
+env            = "prod"
+allowed_emails = ["ops@example.com"]
+alert_email    = "fraud-oncall@example.com"
+
+# Only the address ranges your firewalls send syslog from (leave empty if you use Cloud Logging instead)
+syslog_source_cidrs = []

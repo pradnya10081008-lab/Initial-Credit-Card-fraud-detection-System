@@ -1,0 +1,17 @@
+START HERE (Windows)
+====================
+
+The full instructions are in README.md. In short:
+
+  1. Install Python 3.12 or 3.13 (tick "Add python.exe to PATH") and Docker Desktop. Start Docker Desktop.
+  2. Open a terminal in this folder and run:           scripts\setup.bat
+  3. Open .env in a text editor and fill in every empty value (passwords and API tokens).
+  4. Run:                                              scripts\start-database.bat
+  5. Run:                                              scripts\start-dashboard.bat
+  6. Open http://localhost:8501 in your browser.
+  7. Optional, for live demo transactions:             scripts\start-simulator.bat
+
+Rules to remember:
+  * Never commit the .env file or put real passwords or API tokens in any other file.
+  * The transactions on the dashboard are SIMULATED demonstration data, not real banking transactions.
+  * Use scripts\stop-all.bat to stop the database. Close the dashboard and simulator windows with Ctrl+C.

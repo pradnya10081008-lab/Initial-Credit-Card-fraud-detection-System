@@ -1,0 +1,32 @@
+# PostgreSQL for local development. Only the Windows PC can reach it: it is bound to 127.0.0.1, never 0.0.0.0.
+# Start with:  docker compose up -d
+# Stop with:   docker compose down          (keeps the data)
+# Erase data:  docker compose down -v        (deletes the database volume)
+name: fraud-local
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fraud
+      POSTGRES_USER: postgres
+      # The superuser password is read from your .env file (never written in this file).
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in your .env file}
+      # Passwords for the application roles, read by deploy/initdb/01_roles.sh on first start only.
+      FRAUD_APP_PASSWORD: ${FRAUD_APP_PASSWORD:?Set FRAUD_APP_PASSWORD in your .env file}
+      FRAUD_INGEST_PASSWORD: ${FRAUD_INGEST_PASSWORD:?Set FRAUD_INGEST_PASSWORD in your .env file}
+      FRAUD_MIGRATOR_PASSWORD: ${FRAUD_MIGRATOR_PASSWORD:?Set FRAUD_MIGRATOR_PASSWORD in your .env file}
+    ports:
+      - "127.0.0.1:5432:5432"          # localhost only: not reachable from other computers on the network
+    volumes:
+      - fraud_pgdata:/var/lib/postgresql/data
+      - ./deploy/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fraud"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  fraud_pgdata:

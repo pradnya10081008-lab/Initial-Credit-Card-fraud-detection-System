@@ -1,0 +1,37 @@
+# Dataset (large, and should not be published on GitHub)
+data/creditcard.csv
+data/*.csv
+data/*.zip
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+local_pgdata/
+.ipynb_checkpoints/
+
+# Trained artifacts can be regenerated with: python -m src.train_model && python -m src.evaluate_model
+models/*.pkl
+models/candidates/
+# Keep the two small inference artifacts so a clone can run without downloading the training CSV.
+!models/fraud_detection_model.pkl
+!models/preprocessing_pipeline.pkl
+
+# OS / editor
+.DS_Store
+.vscode/
+# appended to .gitignore for the cloud edition
+data/creditcard.csv
+*.zip
+.env
+*.tfvars
+!*.tfvars.example
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Local runtime logs and Codex-specific instructions are not application source.
+tmp/
+.agents/
+.pytest_cache/
